@@ -1,0 +1,81 @@
+// Ecole database schema
+// Default provider is postgresql (works with Vercel Postgres / Neon / Supabase).
+// For quick local dev without a hosted DB, you can switch provider to "sqlite"
+// and set DATABASE_URL="file:./dev.db" — see README for details.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String?
+  image        String?
+  createdAt    DateTime @default(now())
+
+  profile     Profile?
+  subjects    UserSubject[]
+  progress    TopicProgress[]
+  evaluations Evaluation[]
+}
+
+model Profile {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  educationLevel  String // "School" | "B.Tech" | "Diploma" | "Other"
+  course          String? // Diploma branch / Other label
+  stream          String? // Science | Commerce | Arts (School 11/12)
+  branch          String? // B.Tech branch e.g. CSE
+  classOrSemester String // "Class 10" | "Semester 3" etc
+  onboarded       Boolean  @default(false)
+  updatedAt       DateTime @updatedAt
+}
+
+model UserSubject {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject   String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, subject])
+}
+
+model TopicProgress {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject    String
+  topic      String
+  progress   Int      @default(0) // 0-100
+  mastery    Int      @default(0) // 0-100, derived from evaluations
+  lastActive DateTime @default(now())
+
+  @@unique([userId, subject, topic])
+}
+
+model Evaluation {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scope             String // "topic" | "subject" | "multi-subject"
+  subjects          String // JSON-encoded array of subject names
+  topics            String // JSON-encoded array of topic names
+  difficulty        String // "Easy" | "Medium" | "Hard"
+  conceptScore      Int
+  problemSolving    Int
+  application       Int
+  overall           Int
+  strongAreas       String // JSON array
+  weakAreas         String // JSON array
+  insight           String
+  createdAt         DateTime @default(now())
+}
